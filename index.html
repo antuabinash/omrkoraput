@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart OMR Builder</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; margin: 0; padding: 40px 20px; display: flex; justify-content: center; }
+        .card { background: white; padding: 40px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.1); max-width: 700px; width: 100%; }
+        h1 { margin-top: 0; color: #1a1a1a; text-align: center; margin-bottom: 30px;}
+        
+        .form-group { margin-bottom: 20px; }
+        label { display: block; font-weight: bold; margin-bottom: 8px; color: #4a4a4a; font-size: 14px; }
+        input[type="text"], input[type="number"], textarea, select { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 15px; }
+        textarea { resize: vertical; height: 80px; }
+        
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+        /* Answer Key Grid Styles */
+        .ans-key-container { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 10px; max-height: 250px; overflow-y: auto; padding: 15px; border: 1px solid #ccc; border-radius: 6px; background-color: #f8f9fa; }
+        .ans-item { display: flex; flex-direction: column; align-items: center; }
+        .ans-item label { font-size: 12px; margin-bottom: 4px; color: #333; }
+        .ans-item select { padding: 6px; font-size: 14px; text-align: center; cursor: pointer; }
+
+        .btn-submit { background-color: #0d6efd; color: white; border: none; padding: 15px; width: 100%; font-size: 16px; font-weight: bold; border-radius: 6px; cursor: pointer; transition: background 0.3s; margin-top: 10px; }
+        .btn-submit:hover { background-color: #0b5ed7; }
+
+        .action-area { margin-top: 30px; padding-top: 30px; border-top: 2px solid #eee; display: none; text-align: center; }
+        .action-area h3 { margin-top: 0; color: #28a745; }
+        
+        .btn-link { display: inline-block; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: bold; margin: 10px; transition: 0.3s; }
+        .btn-sheet { background-color: #198754; color: white; }
+        .btn-sheet:hover { background-color: #157347; }
+        .btn-scan { background-color: #ffc107; color: #000; }
+        .btn-scan:hover { background-color: #ffca2c; }
+
+        .copy-link { margin-top: 15px; font-size: 12px; color: #666; background: #f8f9fa; padding: 10px; border-radius: 4px; word-break: break-all; border: 1px solid #ddd;}
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h1>🛠️ OMR Sheet Generator</h1>
+        
+        <div class="form-group">
+            <label>Institution / Header Name</label>
+            <input type="text" id="schoolName" value="EXCELLENCE ACADEMY">
+        </div>
+        
+        <div class="form-group">
+            <label>Sub-Header / Examination Name</label>
+            <input type="text" id="examName" value="TERM 1 FINAL EXAMINATION - 2026">
+        </div>
+
+        <div class="grid-2">
+            <div class="form-group">
+                <label>Time Allowed</label>
+                <input type="text" id="timeAllowed" value="60 Minutes">
+            </div>
+            <div class="form-group">
+                <label>Full Marks</label>
+                <input type="number" id="fullMarks" value="40">
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div class="form-group">
+                <label>Total Questions</label>
+                <input type="number" id="totalQ" value="40" min="1" max="60" onchange="generateAnswerKeyUI()">
+            </div>
+            <div class="form-group">
+                <label>Roll No Digits</label>
+                <input type="number" id="rollDigits" value="5" min="2" max="8">
+            </div>
+        </div>
+
+        <!-- NEW: DYNAMIC ANSWER KEY SECTION -->
+        <div class="form-group">
+            <label>Master Answer Key</label>
+            <div class="ans-key-container" id="ansKeyContainer">
+                <!-- Dropdowns will be generated here by JS -->
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Custom Instructions</label>
+            <textarea id="instructions">Darken circles completely using a blue/black pen. Do not fold the paper. Keep all 4 corner squares clear of stray marks.</textarea>
+        </div>
+
+        <button class="btn-submit" onclick="generateSystem()">Generate OMR System</button>
+
+        <div class="action-area" id="actionArea">
+            <h3>✅ System Generated Successfully!</h3>
+            <p style="font-size: 14px; color: #555;">Your custom sheet and scanner are ready.</p>
+            
+            <a href="#" id="sheetLink" target="_blank" class="btn-link btn-sheet">📄 Print OMR Sheet</a>
+            <a href="#" id="scanLink" target="_blank" class="btn-link btn-scan">📷 Open Scanner</a>
+            
+            <div class="copy-link">
+                <strong>Shareable Scanner Link for Teachers:</strong><br>
+                <span id="shareableLinkText"></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 1. Build the Answer Key UI dynamically based on "Total Questions"
+        function generateAnswerKeyUI() {
+            const container = document.getElementById('ansKeyContainer');
+            const totalQ = parseInt(document.getElementById('totalQ').value) || 40;
+            let html = '';
+            
+            for (let i = 1; i <= totalQ; i++) {
+                html += `
+                    <div class="ans-item">
+                        <label>Q${i}</label>
+                        <select id="ans_${i}">
+                            <option value="0">A</option>
+                            <option value="1">B</option>
+                            <option value="2">C</option>
+                            <option value="3">D</option>
+                        </select>
+                    </div>
+                `;
+            }
+            container.innerHTML = html;
+        }
+
+        // Initialize the Answer Key UI on page load
+        window.onload = generateAnswerKeyUI;
+
+        // 2. Generate the Base64 URLs
+        function generateSystem() {
+            const totalQ = parseInt(document.getElementById('totalQ').value) || 40;
+            
+            // Gather the selected answers into an array
+            let masterKey = [];
+            for (let i = 1; i <= totalQ; i++) {
+                masterKey.push(parseInt(document.getElementById('ans_' + i).value));
+            }
+
+            const config = {
+                school: document.getElementById('schoolName').value,
+                exam: document.getElementById('examName').value,
+                time: document.getElementById('timeAllowed').value,
+                marks: document.getElementById('fullMarks').value,
+                instructions: document.getElementById('instructions').value,
+                questions: totalQ,
+                roll: parseInt(document.getElementById('rollDigits').value),
+                answerKey: masterKey // Adding the answer key to the JSON!
+            };
+
+            const encodedData = btoa(JSON.stringify(config));
+            const baseUrl = window.location.href.replace('index.html', '').split('?')[0];
+            
+            const sheetUrl = `${baseUrl}omr_sheet.html?data=${encodedData}`;
+            const scanUrl = `${baseUrl}scanner.html?data=${encodedData}`; 
+
+            document.getElementById('sheetLink').href = sheetUrl;
+            document.getElementById('scanLink').href = scanUrl;
+            document.getElementById('shareableLinkText').innerText = scanUrl;
+            
+            document.getElementById('actionArea').style.display = 'block';
+        }
+    </script>
+</body>
+</html>
